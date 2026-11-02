@@ -9,7 +9,6 @@
 
 # GSD scratch: codebase intel, debug sessions, local UI-review captures
 .planning/intel/
-.planning/debug/
 .planning/ui-reviews/
 
 # Playwright MCP scratch output (UAT screenshots, snapshots)
