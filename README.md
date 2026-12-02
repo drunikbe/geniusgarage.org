@@ -1,13 +1,28 @@
 # geniusgarage.org
 
-One static page (`index.html`) that points visitors to Genius Garage Racing.
+One static page that points visitors to Genius Garage Racing. Astro builds
+`src/pages/index.astro` into `dist/`, with Tailwind 4 compiled at build time.
 It is served by `nginx:1-alpine` from the image
 `ghcr.io/drunikbe/geniusgarage.org`, on the production Docker Swarm.
 
+## Develop
+
+Node 26 (`mise.toml`), npm.
+
+```sh
+npm ci
+npm run dev                         # http://localhost:4321
+npm run lint && npm run check       # ESLint + Prettier, type check
+npm run build && npm test           # the tests read dist/
+```
+
+`.github/workflows/ci.yml` runs these on every pull request to `main`.
+
 ## How it deploys
 
-- A push to `main` runs `.github/workflows/deploy.yml`: it builds the image,
-  pushes it as `:sha-<commit>`, and commits `deploy/production/compose.yaml`
+- A push to `main` runs `.github/workflows/deploy.yml`: it builds the image
+  (a Node stage builds the site and runs the tests; a failure stops the
+  image), pushes it as `:sha-<commit>`, and commits `deploy/production/compose.yaml`
   with that tag to the `deploy` branch. CI is the only writer of `deploy`.
 - Arcane Git Sync applies `deploy/production/compose.yaml` from the `deploy`
   branch as the swarm stack `geniusgarage` (services `web` and `cloudflared`,
@@ -35,6 +50,22 @@ makes every pull fail.
 The image fails closed: it sends `X-Robots-Tag: noindex, nofollow` and a
 `Disallow: /` robots.txt unless `ROBOTS_TAG` is empty. The production compose
 sets `ROBOTS_TAG: ''`, so production is indexable.
+
+## Analytics
+
+Umami, under the analytics standard (vault
+`knowledge/web-programming/analytics-standard.md`), measurement mode
+`legitimate-interest`. The page loads one tag, `/js/analytics-loader.js`. The
+loader checks Global Privacy Control, Do Not Track and the opt-out first, and
+loads nothing when one is set.
+
+One deviation from the standard: the tracker loads from `https://umami.lav.ren`,
+not from a same-origin proxy. Umami runs on huginn, and this stack has no
+internal route to it. A proxy through Cloudflare would replace each visitor's IP
+with the server's (the standard's trap 8). So `umami.lav.ren` is the one outside
+host: `src/__tests__/site.test.js` fails on any other host in the built site or
+in the CSP (`deploy/nginx.conf`). There is no `preconnect` to it, because a
+preconnect reaches Umami before the loader's checks.
 
 ## Rollback
 

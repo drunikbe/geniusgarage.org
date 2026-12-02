@@ -1,0 +1,8 @@
+dist/
+.astro/
+node_modules/
+.superpowers/
+package-lock.json
+*.md
+# CI pins the image line in this file on the deploy branch: keep it byte-for-byte.
+deploy/production/compose.yaml

@@ -1,10 +1,19 @@
 # syntax=docker/dockerfile:1
 #
-# geniusgarage.org — one static page served by nginx:alpine. No build stage:
-# index.html goes in as it is.
+# geniusgarage.org — one Astro page served by nginx:alpine. The build stage
+# compiles the page and its CSS into dist/ and runs the tests on it; the
+# serve stage copies only dist/.
 #
 # Build locally:
 #   docker build -t ghcr.io/drunikbe/geniusgarage.org:local .
+
+FROM node:26-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+# A failed check stops the image, so the pin job never deploys it.
+RUN npm run build && npm test
 
 FROM nginx:1-alpine
 
@@ -24,7 +33,7 @@ COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
 # Only the production stack sets ROBOTS_TAG="" (an empty add_header is not sent).
 ENV ROBOTS_TAG="noindex, nofollow"
 
-COPY index.html /usr/share/nginx/html/
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 
 EXPOSE 80
 STOPSIGNAL SIGQUIT
