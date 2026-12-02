@@ -26,8 +26,9 @@ function hostsIn(file) {
     text = text.replace(/<!--[\s\S]*?-->/g, '').replace(/(<a\b[^>]*?)\shref="[^"]*"/gi, '$1');
   }
   if (file.endsWith('.css')) text = text.replace(/\/\*[\s\S]*?\*\//g, '');
-  return [...text.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) =>
-    m[1].toLowerCase(),
+  // The whole authority after //, without user info and port, so user@host and odd hosts are caught too.
+  return [...text.matchAll(/\/\/([^\s/"'<>]+)/g)].map(
+    (m) => m[1].toLowerCase().split('@').pop()?.split(':')[0] ?? '',
   );
 }
 
