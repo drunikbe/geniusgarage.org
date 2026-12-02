@@ -55,6 +55,11 @@ test('the loader is the one analytics tag', () => {
   expect(loader).toContain('data-measurement="legitimate-interest"');
   expect(html).not.toContain('script.js');
   expect(html).not.toMatch(/rel="(preconnect|dns-prefetch)"/);
+  // Anywhere else (a preload, a direct tag), Umami would be reached before the loader's checks.
+  const mentions = builtFiles().flatMap(
+    (f) => readFileSync(f, 'utf8').match(/umami\.lav\.ren/g) ?? [],
+  );
+  expect(mentions).toHaveLength(1);
   expect(existsSync(join(DIST, 'js', 'analytics-loader.js'))).toBe(true);
 });
 
@@ -66,6 +71,16 @@ test('nothing inline that the CSP would block', () => {
   const css = html.match(/<link rel="stylesheet" href="(\/_astro\/[^"]+\.css)"/)?.[1];
   expect(css).toBeDefined();
   expect(existsSync(join(DIST, String(css)))).toBe(true);
+});
+
+// global.css scans only src/pages: a class outside it would build to no CSS. #334155 is Tailwind 3's slate-700.
+test('the stylesheet holds the page classes and the pinned colour', () => {
+  const css = builtFiles()
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('');
+  expect(css).toContain('.justify-center');
+  expect(css).toContain('#334155');
 });
 
 // Analytics standard decision 23: kebab-case event names.
@@ -80,11 +95,11 @@ test('the CSP allows no other outside host', () => {
   expect(csp).toContain("script-src 'self' https://umami.lav.ren;");
   expect(csp).toContain("connect-src 'self' https://umami.lav.ren;");
   expect(csp).toContain("style-src 'self';");
-  // Every source that is not a keyword ('self', 'none') must be an allowed host: a bare host, a wildcard or a
-  // scheme such as https: would let other hosts in.
+  // Every source is 'self', 'none' or an allowed host: a bare host, a wildcard or a scheme such as https: would let
+  // other hosts in, and 'unsafe-inline' would let inline code run.
   const sources = csp.split(';').flatMap((d) => d.trim().split(/\s+/).slice(1));
   const outside = sources.filter(
-    (s) => !s.startsWith("'") && !ALLOWED_HOSTS.some((h) => s === `https://${h}`),
+    (s) => !["'self'", "'none'"].includes(s) && !ALLOWED_HOSTS.some((h) => s === `https://${h}`),
   );
   expect(outside).toEqual([]);
 });
