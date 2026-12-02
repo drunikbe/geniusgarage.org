@@ -16,12 +16,14 @@ function builtFiles() {
 }
 
 /**
- * The hosts a built file references. A link (`<a href>`) is followed only on a click, so it is no request.
+ * The hosts a built file references. A link (`<a href>`) is followed only on a click, and a comment (Tailwind's
+ * license banner) loads nothing, so neither is a request.
  * @param {string} file
  */
 function hostsIn(file) {
   let text = readFileSync(file, 'utf8');
-  if (file.endsWith('.html')) text = text.replace(/<a\b[^>]*>/gi, '');
+  if (file.endsWith('.html')) text = text.replace(/<!--[\s\S]*?-->|<a\b[^>]*>/gi, '');
+  if (file.endsWith('.css')) text = text.replace(/\/\*[\s\S]*?\*\//g, '');
   return [...text.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) =>
     m[1].toLowerCase(),
   );
@@ -36,4 +38,38 @@ test('no outside host in the built output, except our Umami server', () => {
 // The old image served index.html; nginx adds /robots.txt and the base image /50x.html.
 test('every page the old image served is built', () => {
   expect(existsSync(join(DIST, 'index.html'))).toBe(true);
+});
+
+const page = () => readFileSync(join(DIST, 'index.html'), 'utf8');
+
+// Analytics standard § 4: the loader is the one entry point, so GPC, Do Not Track and the opt-out are checked
+// before anything reaches Umami. A preconnect would reach it first.
+test('the loader is the one analytics tag', () => {
+  const html = page();
+  const loader = html.match(/<script\b[^>]*src="\/js\/analytics-loader\.js"[^>]*>/)?.[0] ?? '';
+  expect(loader).toContain('data-website-id="a869ad7d-7807-476b-aad9-7a1b31f0d84e"');
+  expect(loader).toContain('data-host="https://umami.lav.ren"');
+  expect(loader).toContain('data-domains="geniusgarage.org"');
+  expect(loader).toContain('data-measurement="legitimate-interest"');
+  expect(html).not.toContain('script.js');
+  expect(html).not.toMatch(/rel="(preconnect|dns-prefetch)"/);
+  expect(existsSync(join(DIST, 'js', 'analytics-loader.js'))).toBe(true);
+});
+
+// The CSP (deploy/nginx.conf) has no 'unsafe-inline'.
+test('nothing inline that the CSP would block', () => {
+  const html = page();
+  expect(html.match(/<script\b(?![^>]*\bsrc=)[^>]*>/g) ?? []).toEqual([]);
+  expect(html).not.toMatch(/<style\b|\sstyle=/);
+  expect(html).toMatch(/<link rel="stylesheet" href="\/_astro\/[^"]+\.css"/);
+});
+
+// Analytics standard decision 23: kebab-case event names.
+test('the outbound link reports its click', () => {
+  expect(page()).toContain('data-umami-event="click-geniusgarageracing"');
+});
+
+// Astro's HTML compression drops the line break between text and a following link.
+test('a space stays between the text and the link', () => {
+  expect(page()).toMatch(/looking for\s+<a\b/);
 });
