@@ -69,6 +69,17 @@ test('the outbound link reports its click', () => {
   expect(page()).toContain('data-umami-event="click-geniusgarageracing"');
 });
 
+// The browser's own guard: the CSP names no host the built site may not use.
+test('the CSP allows no other outside host', () => {
+  const conf = readFileSync('deploy/nginx.conf', 'utf8');
+  const csp = conf.match(/add_header Content-Security-Policy "([^"]+)"/)?.[1] ?? '';
+  expect(csp).toContain("script-src 'self' https://umami.lav.ren;");
+  expect(csp).toContain("connect-src 'self' https://umami.lav.ren;");
+  expect(csp).toContain("style-src 'self';");
+  const hosts = [...csp.matchAll(/https?:\/\/([^\s;]+)/g)].map((m) => m[1]);
+  expect(hosts.filter((h) => !ALLOWED_HOSTS.includes(h))).toEqual([]);
+});
+
 // Astro's HTML compression drops the line break between text and a following link.
 test('a space stays between the text and the link', () => {
   expect(page()).toMatch(/looking for\s+<a\b/);
