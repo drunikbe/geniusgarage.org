@@ -16,13 +16,15 @@ function builtFiles() {
 }
 
 /**
- * The hosts a built file references. A link (`<a href>`) is followed only on a click, and a comment (Tailwind's
- * license banner) loads nothing, so neither is a request.
+ * The hosts a built file references. A link's `href` is followed only on a click, and a comment (Tailwind's license
+ * banner) loads nothing, so neither is a request. The rest of an `<a>` tag (a `ping`, say) is still checked.
  * @param {string} file
  */
 function hostsIn(file) {
   let text = readFileSync(file, 'utf8');
-  if (file.endsWith('.html')) text = text.replace(/<!--[\s\S]*?-->|<a\b[^>]*>/gi, '');
+  if (file.endsWith('.html')) {
+    text = text.replace(/<!--[\s\S]*?-->/g, '').replace(/(<a\b[^>]*?)\shref="[^"]*"/gi, '$1');
+  }
   if (file.endsWith('.css')) text = text.replace(/\/\*[\s\S]*?\*\//g, '');
   return [...text.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) =>
     m[1].toLowerCase(),
@@ -61,7 +63,9 @@ test('nothing inline that the CSP would block', () => {
   const html = page();
   expect(html.match(/<script\b(?![^>]*\bsrc=)[^>]*>/g) ?? []).toEqual([]);
   expect(html).not.toMatch(/<style\b|\sstyle=/);
-  expect(html).toMatch(/<link rel="stylesheet" href="\/_astro\/[^"]+\.css"/);
+  const css = html.match(/<link rel="stylesheet" href="(\/_astro\/[^"]+\.css)"/)?.[1];
+  expect(css).toBeDefined();
+  expect(existsSync(join(DIST, String(css)))).toBe(true);
 });
 
 // Analytics standard decision 23: kebab-case event names.
@@ -76,8 +80,13 @@ test('the CSP allows no other outside host', () => {
   expect(csp).toContain("script-src 'self' https://umami.lav.ren;");
   expect(csp).toContain("connect-src 'self' https://umami.lav.ren;");
   expect(csp).toContain("style-src 'self';");
-  const hosts = [...csp.matchAll(/https?:\/\/([^\s;]+)/g)].map((m) => m[1]);
-  expect(hosts.filter((h) => !ALLOWED_HOSTS.includes(h))).toEqual([]);
+  // Every source that is not a keyword ('self', 'none') must be an allowed host: a bare host, a wildcard or a
+  // scheme such as https: would let other hosts in.
+  const sources = csp.split(';').flatMap((d) => d.trim().split(/\s+/).slice(1));
+  const outside = sources.filter(
+    (s) => !s.startsWith("'") && !ALLOWED_HOSTS.some((h) => s === `https://${h}`),
+  );
+  expect(outside).toEqual([]);
 });
 
 // Astro's HTML compression drops the line break between text and a following link.
