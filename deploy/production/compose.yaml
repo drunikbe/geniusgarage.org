@@ -31,7 +31,7 @@ services:
     # Rewritten by CI on the `deploy` branch (the pin replaces everything after
     # the colon, so keep no comment on that line). `sha-unpinned` does not exist
     # on purpose: this copy is never deployed as-is.
-    image: ghcr.io/drunikbe/geniusgarage.org:sha-c19b66f1bc842fb2ab034ecf3112f523da2218f9
+    image: ghcr.io/drunikbe/geniusgarage.org:sha-92016b8e42fd63680f3a2548fdcc46f428c9d4aa
     networks: [internal]
     environment:
       # Production is indexable. The image fails closed with
