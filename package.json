@@ -7,9 +7,17 @@
     "node": ">=26"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "astro": "^7.4.14"
   }
 }

@@ -1,0 +1,7 @@
+/* Only the pages hold classes: without source(), Tailwind also scans the docs. */
+@import 'tailwindcss' source('../pages');
+
+@theme {
+  /* Tailwind 3's slate-700, which the page had from the CDN. Tailwind 4's is a shade bluer. */
+  --color-slate-700: #334155;
+}
