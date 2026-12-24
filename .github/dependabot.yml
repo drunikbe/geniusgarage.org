@@ -1,9 +1,13 @@
 version: 2
+# cooldown: a release must be this old before Dependabot proposes it, so a bad
+# release is usually withdrawn first. Security updates do not wait.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       npm:
         patterns: ['*']
@@ -11,7 +15,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+  # The stack file names cloudflared.
+  - package-ecosystem: docker-compose
+    directory: /deploy/production
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

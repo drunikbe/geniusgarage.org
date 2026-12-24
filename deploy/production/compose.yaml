@@ -63,7 +63,9 @@ services:
           memory: 128M
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    # Version and digest: Swarm runs this exact image beside the tunnel token.
+    # Dependabot proposes each new one (.github/dependabot.yml).
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     # ENTRYPOINT is already `cloudflared --no-autoupdate`.
     command: tunnel run
     networks: [internal]
