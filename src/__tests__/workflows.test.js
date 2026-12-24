@@ -26,3 +26,32 @@ test('only the checkout of the pin job keeps its credentials', () => {
   expect(checkouts).toHaveLength(3);
   expect(keeps).toHaveLength(1);
 });
+
+const deploy = readFileSync(join(DIR, 'deploy.yml'), 'utf8');
+
+// github.ref_name is "main" for a tag named main too. The full ref names the branch only.
+test('only the branch main publishes an image and pins it', () => {
+  expect(deploy).not.toContain('github.ref_name ==');
+  expect(deploy).toContain("if: github.ref == 'refs/heads/main'");
+  expect(deploy).toContain("push: ${{ github.ref == 'refs/heads/main' }}");
+});
+
+// A tag can be pushed again with another image behind it. A digest names one image.
+test('the pin names the digest that the build job pushed', () => {
+  expect(deploy).toContain('digest: ${{ steps.build.outputs.digest }}');
+  expect(deploy).toContain('DIGEST: ${{ needs.build.outputs.digest }}');
+  expect(deploy).toContain('sha-${SHA}@${DIGEST}');
+});
+
+// A re-run of an old run would otherwise move production back to its commit.
+test('a commit that is not the tip of main is not pinned', () => {
+  expect(deploy).toContain('git ls-remote origin refs/heads/main');
+});
+
+// In `publish && exit 0` bash ignores -e inside publish(), so a failed step needs its own return.
+test('each file step of publish() stops on failure', () => {
+  const body = deploy.match(/publish\(\) \{[\s\S]*?\n {10}\}/)?.[0] ?? '';
+  const steps = body.split('\n').filter((l) => /^\s+(mkdir|cp|git add) /.test(l));
+  expect(steps).toHaveLength(3);
+  expect(steps.filter((l) => !l.endsWith('|| return 1'))).toEqual([]);
+});
