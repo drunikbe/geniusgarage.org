@@ -109,3 +109,10 @@ test('the CSP allows no other outside host', () => {
 test('a space stays between the text and the link', () => {
   expect(page()).toMatch(/looking for\s+<a\b/);
 });
+
+// Cloudflare ends TLS, so nginx sees plain HTTP: an absolute redirect would name http:// and the request's Host.
+test('nginx hides its version and redirects with a path only', () => {
+  const conf = readFileSync('deploy/nginx.conf', 'utf8');
+  expect(conf).toMatch(/^\s*server_tokens off;$/m);
+  expect(conf).toMatch(/^\s*absolute_redirect off;$/m);
+});
