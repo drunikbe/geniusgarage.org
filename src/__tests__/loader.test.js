@@ -8,10 +8,17 @@ const code = readFileSync('public/js/analytics-loader.js', 'utf8');
 
 /**
  * Runs the loader in a bare context and returns the scripts it added to <head>.
- * @param {{ gpc?: boolean, dnt?: string, windowDnt?: string, store?: Record<string, string> | 'blocked', measurement?: string }} [browser]
+ * @param {{ gpc?: boolean, dnt?: string, windowDnt?: string, store?: Record<string, string> | 'blocked', measurement?: string, integrity?: string }} [browser]
  */
-function run({ gpc, dnt, windowDnt, store = {}, measurement = 'legitimate-interest' } = {}) {
-  /** @type {{ src?: string, crossOrigin?: string, attributes: Record<string, string> }[]} */
+function run({
+  gpc,
+  dnt,
+  windowDnt,
+  store = {},
+  measurement = 'legitimate-interest',
+  integrity,
+} = {}) {
+  /** @type {{ src?: string, crossOrigin?: string, integrity?: string, attributes: Record<string, string> }[]} */
   const added = [];
   vm.runInNewContext(code, {
     document: {
@@ -21,6 +28,7 @@ function run({ gpc, dnt, windowDnt, store = {}, measurement = 'legitimate-intere
           host: 'https://umami.example',
           domains: 'geniusgarage.org',
           measurement,
+          ...(integrity ? { integrity } : {}),
         },
       },
       createElement: () => ({
@@ -73,4 +81,10 @@ test('loads the tracker in consent mode once the visitor allowed measurement', (
 
 test('a browser that blocks storage still gets the tracker: no opt-out can be stored there', () => {
   expect(run({ store: 'blocked' })).toHaveLength(1);
+});
+
+// Subresource Integrity: the browser then runs the tracker only when it is the reviewed file.
+test('gives the tracker the integrity value from data-integrity', () => {
+  expect(run({ integrity: 'sha384-reviewed' })[0].integrity).toBe('sha384-reviewed');
+  expect(run()[0].integrity).toBeUndefined();
 });
